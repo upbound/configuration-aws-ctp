@@ -9,10 +9,6 @@ spec:
     type: crd
   dependsOn:
   - apiVersion: pkg.crossplane.io/v1
-    kind: Configuration
-    package: xpkg.upbound.io/upbound/configuration-aws-eks
-    version: v2.2.1
-  - apiVersion: pkg.crossplane.io/v1
     kind: Function
     package: xpkg.upbound.io/crossplane-contrib/function-auto-ready
     version: v0.6.4
@@ -48,6 +44,10 @@ spec:
     kind: Provider
     package: xpkg.upbound.io/upbound/provider-kubernetes
     version: v1.2.1
+  - apiVersion: pkg.crossplane.io/v1
+    kind: Configuration
+    package: xpkg.upbound.io/upbound/configuration-aws-eks
+    version: v2.2.1
   description: AWS EKS Control Plane configuration with optional UXP backup support
     using InjectedIdentity (IRSA).
   license: Apache-2.0
