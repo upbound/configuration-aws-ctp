@@ -19,29 +19,23 @@ _K8GB_NUDGE_INTERVAL_SECONDS = 120
 
 def stamp(resource_dict: dict, config: Dict, aws_tags: bool = False,
           resource_tag: str = "") -> None:
-    """Stamp a resource with the current reconciliation timestamp and identity.
+    """Stamp a resource with the control plane's identity.
 
-    Mirrors the labs/python-devex-ai pattern: every resource carries
-    `last-reconcile-date` as a metadata annotation so an operator can see when
-    this composition function last touched it. AWS managed resources that
-    accept native tags (S3 Bucket, IAM Role/Policy/OIDC Provider, EKS
-    Cluster/NodeGroup, EIP) also get the timestamp in `spec.forProvider.tags`.
-
-    Those AWS tags additionally carry the control plane's identity:
+    AWS managed resources that accept native tags (S3 Bucket, IAM
+    Role/Policy/OIDC Provider, EKS Cluster/NodeGroup, EIP) carry the control
+    plane's identity in `spec.forProvider.tags`:
     `upbound.io/ctp-id` is the control plane's `id` and `upbound.io/ctp-resource`
     is the logical resource name. AWS assigns most identifiers itself, so these
     tags are the only way a stateless bootstrap can find these resources again
     and import them instead of creating duplicates. An untagged resource is not
     importable.
     """
-    meta = resource_dict.setdefault("metadata", {})
-    ann = meta.setdefault("annotations", {})
-    ann["last-reconcile-date"] = config["last_reconcile_date"]
-
+    # No reconcile timestamp here: with realtime compositions (the Crossplane v2
+    # default) a value that changes on every run makes each reconcile trigger
+    # the next, and providers can't add their finalizers.
     if aws_tags:
         fp = resource_dict.setdefault("spec", {}).setdefault("forProvider", {})
         tags = fp.setdefault("tags", {})
-        tags["last-reconcile-date"] = config["last_reconcile_date"]
         if config.get("ctp_id"):
             tags["upbound.io/ctp-id"] = config["ctp_id"]
         if resource_tag:
