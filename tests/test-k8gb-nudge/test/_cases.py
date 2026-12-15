@@ -3,12 +3,13 @@ ControlPlane composition with k8gb enabled and asserts the zone observe Object, 
 Service Object and their Usage guards per managementMode.
 """
 
-# JMESPath assertion keys for the nudge time bucket. While nudging it is the
-# composed Object's last-reconcile-date (stamped from the same `now`) truncated to
-# 2m; while idle the Service annotation is absent.
-NUDGE_BUCKET_IS_FLOOR = ("(time_truncate(time_parse('Monday 2006-01-02 15:04:05 UTC', "
-                         'metadata.annotations."last-reconcile-date"), \'2m\') == '
-                         'spec.forProvider.manifest.metadata.annotations."upbound.io/k8gb-bootstrap-nudge")')
+# JMESPath assertion keys for the nudge time bucket. While nudging it is the start of a
+# 2m bucket (the reconcile time floored to 2m), so truncating it to 2m doesn't change it;
+# while idle the Service annotation is absent.
+NUDGE_BUCKET_IS_FLOOR = ("(time_truncate(time_parse('2006-01-02T15:04:05Z', "
+                         'spec.forProvider.manifest.metadata.annotations."upbound.io/k8gb-bootstrap-nudge"), \'2m\') == '
+                         "time_parse('2006-01-02T15:04:05Z', "
+                         'spec.forProvider.manifest.metadata.annotations."upbound.io/k8gb-bootstrap-nudge"))')
 NUDGE_BUCKET_SET = "(contains(keys(@), 'upbound.io/k8gb-bootstrap-nudge'))"
 
 CASES = [
@@ -146,7 +147,7 @@ CASES = [
                                    'spec': {'forProvider': {'manifest': {'metadata': {'annotations': {'upbound.io/k8gb-bootstrap': 'idle', NUDGE_BUCKET_SET: False}}}}}}]}},
     # #24: CoreDNS has its NLB hostname but the zone ConfigMap is still empty, so k8gb
     # gave up on a hostname that did not resolve yet. The nudge annotation is a time
-    # bucket, asserted against the Object's last-reconcile-date.
+    # bucket (asserted to be aligned to 2m).
     {'name': 'k8gb-bootstrap-nudge-while-zone-missing',
      'spec': {'compositionPath': 'apis/ctp/composition.yaml',
               'xrdPath': 'apis/ctp/definition.yaml',

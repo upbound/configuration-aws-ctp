@@ -100,13 +100,11 @@ _MODE_POLICIES = {
 
 def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
     """Main composition function entry point."""
-    # Capture the reconciliation timestamp once and thread it through every
-    # section so every emitted resource carries the same value. Pattern
-    # borrowed from upbound/labs python-devex-ai compose-network.
-    now = datetime.now(timezone.utc)
+    # The k8gb bootstrap nudge (k8gb.py) derives its time bucket from this.
+    # Don't stamp it onto composed resources: anything that changes on every
+    # run makes each reconcile trigger the next (realtime compositions).
     config = {
-        "last_reconcile_date": now.strftime("%A %Y-%m-%d %H:%M:%S UTC"),
-        "reconcile_time": now,
+        "reconcile_time": datetime.now(timezone.utc),
     }
 
     # The protobuf Struct types in req do not implement Python dict
