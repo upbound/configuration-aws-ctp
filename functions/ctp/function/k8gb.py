@@ -133,6 +133,10 @@ def add_k8gb_resources(rsp, id_val, k8gb_param, geo_tag, ext_geo_tags,
                 "wait": True,
                 "values": values
             },
+            # A failed install (e.g. the wait timed out while the CoreDNS
+            # LoadBalancer was still pending) is uninstalled and retried;
+            # provider-helm leaves a failed release alone without it.
+            "rollbackLimit": 3,
             "providerConfigRef": {
                 "name": id_val,
                 "kind": "ProviderConfig"
