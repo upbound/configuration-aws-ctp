@@ -330,6 +330,14 @@ is no licensing consideration.
   finishes uninstalling before the cluster/kubeconfig is torn out from under it,
   otherwise the child Objects orphan-finalize. **Implemented** (`usages.py`),
   alongside the base `Release`→cluster and cluster→`Network` guards.
+  LoadBalancer Services additionally need their controllers alive while they
+  are deleted, or the NLBs/security groups stay in the VPC and block its
+  delete: the ArgoCD `Gateway` goes before the `GatewayClass`/`EnvoyProxy` and
+  an observe+delete `Object` on its Envoy proxy `Service`; those go before the
+  Envoy Gateway `Release`, which goes before the LB controller `Release`, which
+  goes before the controller's IAM role, policy attachment and Pod Identity
+  association (k8gb's CoreDNS `Service` is waited for by the k8gb `Release`'s
+  uninstall).
 
 > **ctp add-on install model (done).** cert-manager was previously installed
 > *inside* the knative add-on, gated by `knative.enabled` (plus a license gate).

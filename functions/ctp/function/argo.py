@@ -14,6 +14,8 @@ The Helm release name is pinned to `argocd` (external-name) so the server
 Service is `argocd-server`, which the HTTPRoute references.
 """
 
+import hashlib
+
 from crossplane.function import resource
 
 from .prelude import stamp
@@ -134,6 +136,31 @@ def add_argocd_resources(rsp, id_val, argocd_param, argocd_deployed,
         }, config)
         stamp(httproute, config)
         resource.update(rsp.desired.resources["argocd-httproute"], httproute)
+
+        # Teardown gate for the Gateway's Envoy proxy Service, the one that owns
+        # the NLB. Envoy Gateway creates it (name: envoy-<ns>-<name>-<hash>,
+        # proxy.ExpectedResourceHashedName); this Object only observes it. Its
+        # Delete waits until the Service is gone, i.e. until the AWS Load
+        # Balancer Controller has removed the NLB, target groups and security
+        # groups (Service finalizer), and a Usage keeps the controller until
+        # then (usages.py). Provision/ObserveOnly never delete.
+        gw_ns, gw_name = "argocd", "argocd"
+        svc_hash = hashlib.sha256(f"{gw_ns}/{gw_name}".encode()).hexdigest()[:8]
+        gateway_service = _child_object(id_val, "argocd-gateway-service", {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {
+                "name": f"envoy-{gw_ns}-{gw_name}-{svc_hash}",
+                "namespace": "envoy-gateway-system"
+            }
+        }, config)
+        gateway_service["spec"]["managementPolicies"] = (
+            ["Observe"]
+            if config.get("management_mode") in ("Provision", "ObserveOnly")
+            else ["Observe", "Delete"])
+        stamp(gateway_service, config)
+        resource.update(rsp.desired.resources["argocd-gateway-service"],
+                        gateway_service)
 
     # Self-signed issuer + Certificate for the UI (a real global-hostname cert
     # is issued by the parent and synced down later — see gslb-dns §8). Both
