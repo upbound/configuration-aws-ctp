@@ -336,8 +336,9 @@ is no licensing consideration.
   an observe+delete `Object` on its Envoy proxy `Service`; those go before the
   Envoy Gateway `Release`, which goes before the LB controller `Release`, which
   goes before the controller's IAM role, policy attachment and Pod Identity
-  association (k8gb's CoreDNS `Service` is waited for by the k8gb `Release`'s
-  uninstall).
+  association. k8gb's CoreDNS `Service` has the same kind of observe+delete
+  `Object`, which goes before the LB controller `Release` and the CoreDNS EIPs
+  (the k8gb `Release` itself installs and uninstalls without Helm's wait).
 
 > **ctp add-on install model (done).** cert-manager was previously installed
 > *inside* the knative add-on, gated by `knative.enabled` (plus a license gate).

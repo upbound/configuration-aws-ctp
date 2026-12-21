@@ -19,6 +19,7 @@ or the cloud resources stay behind and block the VPC delete:
   argocd Gateway -> Envoy proxy Service gate, EnvoyProxy, GatewayClass
     -> Envoy Gateway Release -> LB controller Release
     -> LB controller IAM/Pod Identity -> EKS
+  k8gb CoreDNS Service gate, k8gb Release -> LB controller Release, CoreDNS EIPs
 """
 
 from crossplane.function import resource
@@ -213,7 +214,7 @@ def add_usage_resources(rsp, id_val, config, k8gb_enabled=False,
             f"{id_val}-k8gb",
             "k8gb Release must finish uninstalling before the EKS cluster is deleted",
             config)
-        # The observe-only CoreDNS Object also guards the EKS cluster so it does
+        # The CoreDNS Service gate Object also guards the EKS cluster so it does
         # not orphan-finalize when the cluster/kubeconfig is torn out first.
         _emit_eks_usage(
             rsp, id_val, "usage-k8gb-coredns-eks",
@@ -235,8 +236,8 @@ def add_usage_resources(rsp, id_val, config, k8gb_enabled=False,
                 "k8gb bootstrap nudge Object must be removed before the EKS cluster is deleted",
                 config)
 
-        # The controller must outlive the k8gb Release so it deletes the CoreDNS
-        # NLB (and frees its EIPs) before the controller is removed.
+        # The controller must outlive the k8gb Release, whose uninstall deletes
+        # the CoreDNS Service; the gate below waits for the NLB itself.
         lbc_k8gb_usage = {
             "apiVersion": "protection.crossplane.io/v1beta1",
             "kind": "Usage",
@@ -298,6 +299,23 @@ def add_usage_resources(rsp, id_val, config, k8gb_enabled=False,
             }
             stamp(usage, config)
             resource.update(rsp.desired.resources[f"usage-k8gb-eip-{i}-release"], usage)
+
+        # The k8gb Release does not wait for its uninstall, so the CoreDNS
+        # Service gate is what finishes deleting only once the controller has
+        # removed the NLB (Service finalizer) and disassociated its EIPs.
+        coredns_gate = (_K8S_OBJECT, "Object", f"{id_val}-k8gb-coredns")
+        _emit_usage(
+            rsp, id_val, "usage-lbcontroller-k8gb-coredns",
+            (_HELM_RELEASE, "Release", f"{id_val}-lb-controller"), coredns_gate,
+            "AWS Load Balancer Controller must outlive the k8gb CoreDNS Service so it deletes its NLB",
+            config)
+        for i in range(k8gb_eip_count):
+            _emit_usage(
+                rsp, id_val, f"usage-k8gb-eip-{i}-coredns",
+                ("ec2.aws.m.upbound.io/v1beta1", "EIP", f"{id_val}-k8gb-eip-{i}"),
+                coredns_gate,
+                "CoreDNS Elastic IP must be released only after the CoreDNS Service (and its NLB) is gone",
+                config)
 
     if argocd_enabled:
         _emit_eks_usage(
