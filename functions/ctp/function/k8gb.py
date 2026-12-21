@@ -131,6 +131,10 @@ def add_k8gb_resources(rsp, id_val, k8gb_param, geo_tag, ext_geo_tags,
                 "namespace": "k8gb",
                 "skipCreateNamespace": False,
                 "wait": True,
+                # CoreDNS is only ready once k8gb wrote its zone, which needs the
+                # NLB's DNS name to resolve (plus a 2-min nudge, #24); 5m (the
+                # default) is often too short. provider-helm kills helm after 10m.
+                "waitTimeout": "9m",
                 "values": values
             },
             # A failed install (e.g. the wait timed out while the CoreDNS
