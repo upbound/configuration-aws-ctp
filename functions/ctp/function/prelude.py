@@ -42,6 +42,15 @@ def stamp(resource_dict: dict, config: Dict, aws_tags: bool = False,
             tags["upbound.io/ctp-resource"] = resource_tag
 
 
+def lb_service_gate_policies(config: Dict) -> List[str]:
+    """managementPolicies of an Object gating teardown on a LoadBalancer
+    Service: it never changes the Service, but its Delete waits until the
+    Service, and so its NLB, is gone. Provision/ObserveOnly never delete."""
+    if config.get("management_mode") in ("Provision", "ObserveOnly"):
+        return ["Observe"]
+    return ["Observe", "Delete"]
+
+
 def check_license_conflict(xr: Dict, license_param: Optional[Dict],
                            all_ctps: List[Dict]) -> str:
     """Return namespace/name of the other ControlPlane that owns the license

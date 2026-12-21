@@ -18,7 +18,7 @@ import hashlib
 
 from crossplane.function import resource
 
-from .prelude import stamp
+from .prelude import lb_service_gate_policies, stamp
 
 
 def _child_object(id_val, cr_name, manifest, config):
@@ -154,10 +154,7 @@ def add_argocd_resources(rsp, id_val, argocd_param, argocd_deployed,
                 "namespace": "envoy-gateway-system"
             }
         }, config)
-        gateway_service["spec"]["managementPolicies"] = (
-            ["Observe"]
-            if config.get("management_mode") in ("Provision", "ObserveOnly")
-            else ["Observe", "Delete"])
+        gateway_service["spec"]["managementPolicies"] = lb_service_gate_policies(config)
         stamp(gateway_service, config)
         resource.update(rsp.desired.resources["argocd-gateway-service"],
                         gateway_service)

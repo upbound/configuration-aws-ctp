@@ -3,7 +3,8 @@
 Installs the k8gb operator and its CoreDNS on the child cluster, exposing
 CoreDNS via an NLB serving UDP+TCP:53, and observes that Service so the XR can
 surface the k8gb status contract (coreDNSEndpoint + delegationRecord) for the
-FleetGslb aggregator to consume.
+FleetGslb aggregator to consume. The same Object gates teardown: deleting it
+waits until the Service and its NLB are gone (usages.py).
 
 - Chart pinned to v0.20.0, which ships both the legacy `k8gb.absa.oss/v1beta1`
   Gslb CRD (via `installLegacyCrds: true`, the default) and the new
@@ -16,11 +17,16 @@ FleetGslb aggregator to consume.
 - In modes that push Updates, k8gb's zone ConfigMap gates readiness and an
   inert nudge Service re-runs k8gb's CoreDNS bootstrap while that zone is
   missing (#24).
+- The Release does not wait: CoreDNS only turns ready once k8gb wrote its
+  zone, after the NLB's DNS name resolves, which can outlast any Helm wait.
+  Readiness comes from the zone ConfigMap instead, and teardown order from
+  the CoreDNS Service gate.
 """
 
 from crossplane.function import resource
 
-from .prelude import build_k8gb_nudge_annotations, stamp
+from .prelude import (build_k8gb_nudge_annotations, lb_service_gate_policies,
+                      stamp)
 
 
 def add_k8gb_resources(rsp, id_val, k8gb_param, geo_tag, ext_geo_tags,
@@ -130,16 +136,13 @@ def add_k8gb_resources(rsp, id_val, k8gb_param, geo_tag, ext_geo_tags,
                 },
                 "namespace": "k8gb",
                 "skipCreateNamespace": False,
-                "wait": True,
-                # CoreDNS is only ready once k8gb wrote its zone, which needs the
-                # NLB's DNS name to resolve (plus a 2-min nudge, #24); 5m (the
-                # default) is often too short. provider-helm kills helm after 10m.
-                "waitTimeout": "9m",
+                # Helm's wait would also block on CoreDNS, which is only ready
+                # once k8gb wrote its zone (see the module docstring).
+                "wait": False,
                 "values": values
             },
-            # A failed install (e.g. the wait timed out while the CoreDNS
-            # LoadBalancer was still pending) is uninstalled and retried;
-            # provider-helm leaves a failed release alone without it.
+            # A failed or interrupted (pending) install is uninstalled and
+            # retried; provider-helm leaves such a release alone without it.
             "rollbackLimit": 3,
             "providerConfigRef": {
                 "name": id_val,
@@ -151,19 +154,23 @@ def add_k8gb_resources(rsp, id_val, k8gb_param, geo_tag, ext_geo_tags,
         stamp(release, config)
         resource.update(rsp.desired.resources["k8gb-release"], release)
 
-    # Observe-only Object on the child CoreDNS Service to read its LB endpoint.
-    coredns_observe = {
+    # Object on the child CoreDNS Service: reads its LB endpoint, and is the
+    # teardown gate. Its Delete waits until the Service is gone, i.e. until the
+    # AWS Load Balancer Controller removed the NLB (Service finalizer); Usages
+    # keep the controller and the EIPs until then (usages.py).
+    coredns_gate = {
         "apiVersion": "kubernetes.m.crossplane.io/v1alpha1",
         "kind": "Object",
         "metadata": {
             "name": f"{id_val}-k8gb-coredns",
             "namespace": config["namespace"],
             "annotations": {
+                # Name kept from its observe-only days; renaming recreates it.
                 "crossplane.io/composition-resource-name": "k8gb-coredns-observe"
             }
         },
         "spec": {
-            "managementPolicies": ["Observe"],
+            "managementPolicies": lb_service_gate_policies(config),
             "forProvider": {
                 "manifest": {
                     "apiVersion": "v1",
@@ -180,8 +187,8 @@ def add_k8gb_resources(rsp, id_val, k8gb_param, geo_tag, ext_geo_tags,
             }
         }
     }
-    stamp(coredns_observe, config)
-    resource.update(rsp.desired.resources["k8gb-coredns-observe"], coredns_observe)
+    stamp(coredns_gate, config)
+    resource.update(rsp.desired.resources["k8gb-coredns-observe"], coredns_gate)
 
     # Observe-only Object on k8gb's zone ConfigMap. The chart creates it empty
     # and k8gb fills it once its bootstrap resolves the CoreDNS IPs. In modes

@@ -102,8 +102,11 @@ CASES = [
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-gateway-class-eks'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-bootstrap-nudge-eks'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-coredns-eks'},
+                                                                            {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eip-0-coredns'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eip-0-release'},
+                                                                            {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eip-1-coredns'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eip-1-release'},
+                                                                            {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eip-2-coredns'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eip-2-release'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eks'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-zone-delegation-eks'},
@@ -114,6 +117,7 @@ CASES = [
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-lbcontroller-eks'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-lbcontroller-envoy-gateway'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-lbcontroller-k8gb'},
+                                                                            {'kind': 'Usage', 'name': 'test-cp-usage-lbcontroller-k8gb-coredns'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-release-eks'}]}}}]}},
     # k8gb has written its zone: steady state, the nudge Service never changes.
     {'name': 'k8gb-bootstrap-nudge-idle-once-zone-written',
@@ -294,6 +298,11 @@ CASES = [
                                    'metadata': {'name': 'test-cp-k8gb-zone-delegation'},
                                    'spec': {'managementPolicies': ['Observe'],
                                             'readiness': {'policy': 'SuccessfulCreate'}}},
+                                  # Decommission deletes: the CoreDNS Service gate waits for the NLB.
+                                  {'apiVersion': 'kubernetes.m.crossplane.io/v1alpha1',
+                                   'kind': 'Object',
+                                   'metadata': {'name': 'test-cp-k8gb-coredns'},
+                                   'spec': {'managementPolicies': ['Observe', 'Delete']}},
                                   {'apiVersion': 'aws.platform.upbound.io/v1alpha1',
                                    'kind': 'ControlPlane',
                                    'metadata': {'name': 'test-cp'},
@@ -317,8 +326,11 @@ CASES = [
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-envoy-proxy-config-eks'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-gateway-class-eks'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-coredns-eks'},
+                                                                            {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eip-0-coredns'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eip-0-release'},
+                                                                            {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eip-1-coredns'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eip-1-release'},
+                                                                            {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eip-2-coredns'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eip-2-release'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eks'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-zone-delegation-eks'},
@@ -329,6 +341,7 @@ CASES = [
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-lbcontroller-eks'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-lbcontroller-envoy-gateway'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-lbcontroller-k8gb'},
+                                                                            {'kind': 'Usage', 'name': 'test-cp-usage-lbcontroller-k8gb-coredns'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-release-eks'}]}}}]}},
     # A nudge Object that has read its Service (e.g. the XR moved from Full to ObserveOnly)
     # is kept at Observe, so the switch does not garbage-collect and delete the Service.
@@ -388,7 +401,12 @@ CASES = [
                                    'kind': 'Object',
                                    'metadata': {'name': 'test-cp-k8gb-zone-delegation'},
                                    'spec': {'managementPolicies': ['Observe'],
-                                            'readiness': {'policy': 'SuccessfulCreate'}}}]}},
+                                            'readiness': {'policy': 'SuccessfulCreate'}}},
+                                  # ObserveOnly never deletes the CoreDNS Service.
+                                  {'apiVersion': 'kubernetes.m.crossplane.io/v1alpha1',
+                                   'kind': 'Object',
+                                   'metadata': {'name': 'test-cp-k8gb-coredns'},
+                                   'spec': {'managementPolicies': ['Observe']}}]}},
     # A nudge Object that never read its Service would, at Observe, report it missing and
     # never be Ready, so it and its Usage are dropped. Nothing was read, so GC removes
     # nothing from the cluster.
@@ -452,8 +470,11 @@ CASES = [
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-envoy-proxy-config-eks'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-gateway-class-eks'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-coredns-eks'},
+                                                                            {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eip-0-coredns'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eip-0-release'},
+                                                                            {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eip-1-coredns'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eip-1-release'},
+                                                                            {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eip-2-coredns'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eip-2-release'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-eks'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-k8gb-zone-delegation-eks'},
@@ -464,5 +485,6 @@ CASES = [
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-lbcontroller-eks'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-lbcontroller-envoy-gateway'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-lbcontroller-k8gb'},
+                                                                            {'kind': 'Usage', 'name': 'test-cp-usage-lbcontroller-k8gb-coredns'},
                                                                             {'kind': 'Usage', 'name': 'test-cp-usage-release-eks'}]}}}]}},
 ]

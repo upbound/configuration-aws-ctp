@@ -25,9 +25,9 @@ ordered section it corresponds to):
 Cluster metadata (OIDC issuer/ARN, running node-group instance type) is read
 from the composed EKS XR's status.eks (configuration-aws-eks v2.0.2+); the only
 observe-only resources composed here are the k8gb CoreDNS Service Object (to
-read its LoadBalancer endpoint for the status contract) and the k8gb zone
-ConfigMap Object (to gate readiness on k8gb having written its zone, in modes
-that push Updates).
+read its LoadBalancer endpoint for the status contract; it also deletes the
+Service on teardown) and the k8gb zone ConfigMap Object (to gate readiness on
+k8gb having written its zone, in modes that push Updates).
 """
 
 from datetime import datetime, timezone
@@ -341,9 +341,9 @@ def compose(req: fnv1.RunFunctionRequest, rsp: fnv1.RunFunctionResponse):
     # Every composed managed resource (helm Release, provider-kubernetes Object,
     # and AWS MRs all carry spec.forProvider) inherits mgmt_policies, so
     # Provision/ObserveOnly never delete the provisioned control plane on
-    # teardown. Resources with an explicit policy (backup bucket, k8gb CoreDNS
-    # and zone observe, knative operator) and composed XRs / Usage guards (no
-    # forProvider) are left untouched.
+    # teardown. Resources with an explicit policy (backup bucket, LB Service
+    # gates, k8gb zone observe, knative operator) and composed XRs / Usage
+    # guards (no forProvider) are left untouched.
     for _name in list(rsp.desired.resources.keys()):
         _res = resource.struct_to_dict(rsp.desired.resources[_name].resource)
         _spec = _res.get("spec", {})
