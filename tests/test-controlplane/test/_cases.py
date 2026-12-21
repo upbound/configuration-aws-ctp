@@ -1171,6 +1171,8 @@ CASES = [
                                                                       'repository': 'https://www.k8gb.io',
                                                                       'version': 'v0.20.0'},
                                                             'namespace': 'k8gb',
+                                                            'wait': True,
+                                                            'waitTimeout': '9m',
                                                             'values': {'k8gb': {'clusterGeoTag': 'aws-us-east-1-test-cp',
                                                                                 'dnsZones': [{'loadBalancedZone': 'gslb.example.com',
                                                                                               'parentZone': 'example.com'}]},
