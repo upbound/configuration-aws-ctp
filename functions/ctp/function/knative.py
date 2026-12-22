@@ -58,7 +58,7 @@ def add_knative_resources(rsp, id_val, knative_op_ready,
                     "name": "knative-operator",
                     "repository": "https://knative.github.io/operator",
                     # renovate: datasource=helm depName=knative-operator registryUrl=https://knative.github.io/operator
-                    "version": "v1.21.1"
+                    "version": "v1.24.2"
                 },
                 "namespace": "default",
                 "skipCreateNamespace": False,
