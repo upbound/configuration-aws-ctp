@@ -31,7 +31,7 @@ test = e2etest.E2ETest(
             # Pinned to v2: the composed ManagedResourceActivationPolicy CRD does
             # not exist on the v1 line, which Stable can resolve to.
             autoUpgrade=e2etest.AutoUpgrade(channel="None"),
-            version="2.1.4-up.2",
+            version="2.5.0-up.2",
         ),
         defaultConditions=["Ready"],
         timeoutSeconds=5400,
